@@ -66,6 +66,10 @@ Linux and macOS and attaches one zip per system, and the
 
 ## License
 
-GPL-3.0-or-later ([LICENSE](LICENSE)). The Rust crates the library is built from are
+GPL-3.0-or-later ([LICENSE](LICENSE)), with the QBNex Compiled Program Exception
+([LICENSE-EXCEPTION.txt](LICENSE-EXCEPTION.txt)): a program you write that imports mlkit is
+yours, and you may license and sell it under any terms without publishing its source.
+
+The Rust crates the library is built from are
 listed in [NOTICE-THIRD-PARTY.txt](NOTICE-THIRD-PARTY.txt) (`python scripts/third_party.py`
 writes it again).

@@ -1,0 +1,5 @@
+# Test data is read byte for byte (a quoted CSV field keeps its own line break,
+# a tokenizer file its own bytes): core.autocrlf must not turn it into CRLF.
+ml/tests/** -text
+tests/cases/** -text
+*.sh text eol=lf

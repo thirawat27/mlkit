@@ -1,0 +1,182 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The Rust library on every system: clippy, the tests, and the GPU kernels against
+  # their CPU paths.
+  rust:
+    name: Rust (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64,   os: ubuntu-latest }
+          - { name: Windows x64, os: windows-latest }
+          - { name: macOS arm64, os: macos-latest }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Mesa's software Vulkan (lavapipe) gives the GPU tests an adapter on Linux.
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: for i in 1 2 3 4 5; do sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y mesa-vulkan-drivers && ok=1 && break; sleep 20; done; [ -n "${ok:-}" ]
+
+      # rust-toolchain.toml pins the version; rustup installs it (and its components) here.
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustc -vV
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Clippy
+        if: runner.os == 'Linux'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # Linux overcommit defeats try_reserve, so the image decoder fuzz test can OOM the
+      # runner instead of failing the allocation; cap virtual memory per test process.
+      - name: Tests
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then ulimit -v 8000000; fi
+          cargo test --workspace --locked --no-fail-fast
+
+      # The GPU kernels against the CPU paths: the runner's GPU on macOS (Metal), Mesa's
+      # software Vulkan on Linux. A missing adapter fails the step instead of skipping
+      # the tests. Not on Windows: WARP ran the suite for more than 20 minutes without
+      # finishing, where lavapipe takes half a minute.
+      - name: GPU tests
+        if: runner.os != 'Windows'
+        timeout-minutes: 10
+        shell: bash
+        env:
+          QBNEX_ML_GPU: software
+          QBNEX_ML_GPU_REQUIRED: "1"
+          QBNEX_ML_GPU_CACHE: "0"
+        run: |
+          cargo test --locked -p qb-ml --features gpu --lib -- --test-threads 1 an_adapter_is_found --nocapture 2>&1 | grep -E 'qb-ml adapter|test result|panicked'
+          cargo test --locked -p qb-ml --features gpu --lib
+
+  # The package the way people use it: QBNex is built from its main branch, the package
+  # (and dataframe, for the dfai module) is installed with qbit, and every program in
+  # tests/cases is compiled and run by the QBNex conformance runner against its .out.
+  programs:
+    name: Programs (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x64,   os: ubuntu-latest,  platform: linux-x64,   lib: libqb_mlkit.so,  dflib: libqb_dataframe.so }
+          - { name: Windows x64, os: windows-latest, platform: windows-x64, lib: qb_mlkit.dll,    dflib: qb_dataframe.dll }
+    env:
+      QBNEX_CI: "1"
+      QBNEX_SKIP_PACKAGES: "1"
+      QBIT_NO_UPDATE_CHECK: "1"
+      QBNEX_PACKAGES: ${{ github.workspace }}/store
+    steps:
+      # Packages need a QBNex that has qbit; until its main branch has one there is
+      # nothing to run the programs with.
+      - name: Does QBNex main have qbit
+        id: qbnex
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/thirawat27/QBNex/contents/crates/tools/qbit/Cargo.toml?ref=main >/dev/null 2>&1; then
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::QBNex main has no qbit yet, so the programs are not run"
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.qbnex.outputs.ready == '1'
+        with:
+          persist-credentials: false
+          path: mlkit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.qbnex.outputs.ready == '1'
+        with:
+          repository: thirawat27/QBNex
+          ref: main
+          persist-credentials: false
+          path: qbnex
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.qbnex.outputs.ready == '1'
+        with:
+          repository: thirawat27/dataframe
+          ref: main
+          persist-credentials: false
+          path: dataframe
+
+      - name: Install Linux dependencies
+        if: steps.qbnex.outputs.ready == '1' && runner.os == 'Linux'
+        run: for i in 1 2 3 4 5; do sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y libasound2-dev libudev-dev libxkbcommon-dev libx11-dev pkg-config mesa-vulkan-drivers && ok=1 && break; sleep 20; done; [ -n "${ok:-}" ]
+
+      - name: Install Rust toolchain
+        if: steps.qbnex.outputs.ready == '1'
+        shell: bash
+        run: |
+          cd qbnex && rustup toolchain install
+          cd ../mlkit && rustup toolchain install
+
+      - name: Build QBNex (Unix)
+        if: steps.qbnex.outputs.ready == '1' && runner.os != 'Windows'
+        working-directory: qbnex
+        run: bash ./scripts/setup_lnx.sh
+
+      - name: Build QBNex (Windows)
+        if: steps.qbnex.outputs.ready == '1' && runner.os == 'Windows'
+        working-directory: qbnex
+        shell: cmd
+        run: scripts\setup_win.cmd
+
+      - name: Build and install the packages
+        if: steps.qbnex.outputs.ready == '1'
+        shell: bash
+        run: |
+          set -e
+          for d in mlkit dataframe; do
+            (cd "$d" && cargo build --release --locked)
+          done
+          mkdir -p mlkit/lib/${{ matrix.platform }} dataframe/lib/${{ matrix.platform }}
+          cp mlkit/target/release/${{ matrix.lib }} mlkit/lib/${{ matrix.platform }}/
+          cp dataframe/target/release/${{ matrix.dflib }} dataframe/lib/${{ matrix.platform }}/
+          qbit=qbnex/qbit; [ "$RUNNER_OS" = "Windows" ] && qbit=qbnex/qbit.exe
+          "$qbit" install ./mlkit ./dataframe --quiet
+          "$qbit" list
+
+      - name: Run the programs
+        if: steps.qbnex.outputs.ready == '1'
+        shell: bash
+        run: |
+          qb=$PWD/qbnex/qb; [ "$RUNNER_OS" = "Windows" ] && qb=$PWD/qbnex/qb.exe
+          cd qbnex
+          cargo run --locked --release -p qbnex-conformance -- --qb "$qb" --cases ../mlkit/tests/cases --timeout 120

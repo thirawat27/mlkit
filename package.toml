@@ -1,6 +1,6 @@
 [package]
 name = "mlkit"
-version = "2.2.0"
+version = "0.1.0"
 description = "Tensors, neural networks, classic machine learning, ONNX, image processing and language models (local and online), with GPU compute"
 license = "GPL-3.0-or-later"
 qbnex = ">=2.2.0"

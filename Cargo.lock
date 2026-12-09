@@ -740,7 +740,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
 name = "qb-ml"
-version = "2.2.0"
+version = "0.1.0"
 dependencies = [
  "bytemuck",
  "minijinja",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "qb-mlkit"
-version = "2.2.0"
+version = "0.1.0"
 dependencies = [
  "qb-ml",
 ]

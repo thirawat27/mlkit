@@ -1,9 +1,9 @@
 '===============================================================================
-' QBNex Standard Library - dfai ('$IMPORT:'dfai')
+' mlkit package - dfai ('$IMPORT:'dfai')
 '===============================================================================
 ' Data frames and tensors together, like pandas and NumPy: turn the number
 ' columns of a frame into a tensor for training, and predictions back into
-' columns. Needs both packages: ai (tensor) and dataframe.
+' columns. Needs the dataframe package too (qbit install dataframe).
 '
 '   df = DF_FillNA&(DF_ReadCSV&("people.csv"), "median")
 '   x = DF_ToTensor&(df, "age, salary")             ' (rows, 2)

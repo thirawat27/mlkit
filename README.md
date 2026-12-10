@@ -9,6 +9,10 @@ GPU compute through wgpu (Vulkan, Metal or DirectX 12).
 qbit install mlkit
 ```
 
+Update it with `qbit update mlkit`. In a project (a folder with `qbnex.toml`; `qbit init` makes
+one), `qbit install mlkit` also pins the version in `qbnex.lock`, so every computer builds with the
+same one. More packages: [qbit registry](https://github.com/thirawat27/qbit-registry).
+
 | Module | What |
 | --- | --- |
 | `tensor` | N-dimensional arrays like NumPy, autograd like PyTorch, GPU training |
@@ -35,8 +39,8 @@ bot.Say "Hello!"
 
 A program that imports these modules needs the library next to it
 (`qb_mlkit.dll`, `libqb_mlkit.so` or `libqb_mlkit.dylib`); `qb` copies it there
-when it builds the program. The manual: [standard library](https://github.com/thirawat27/QBNex/blob/main/docs/manual/en/stdlib.md#tensor)
-(the sections tensor to ai) and [packages](https://github.com/thirawat27/QBNex/blob/main/docs/manual/en/packages.md).
+when it builds the program. Every function is described in the
+[module reference](https://github.com/thirawat27/QBNex/blob/main/docs/manual/en/stdlib.md#tensor) (the sections tensor to ai).
 More programs are in [examples](examples).
 
 ## Layout

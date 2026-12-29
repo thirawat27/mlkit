@@ -91,8 +91,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux x64,   os: ubuntu-latest,  platform: linux-x64,   lib: libqb_mlkit.so,  dflib: libqb_dataframe.so }
-          - { name: Windows x64, os: windows-latest, platform: windows-x64, lib: qb_mlkit.dll,    dflib: qb_dataframe.dll }
+          - { name: Linux x64,   os: ubuntu-latest,  platform: linux-x64,   lib: libqb_mlkit.so }
+          - { name: Windows x64, os: windows-latest, platform: windows-x64, lib: qb_mlkit.dll }
     env:
       QBNEX_CI: "1"
       QBNEX_SKIP_PACKAGES: "1"
@@ -136,6 +136,15 @@ jobs:
           persist-credentials: false
           path: dataframe
 
+      # dataframe needs siamtext
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.qbnex.outputs.ready == '1'
+        with:
+          repository: thirawat27/siamtext
+          ref: main
+          persist-credentials: false
+          path: siamtext
+
       - name: Install Linux dependencies
         if: steps.qbnex.outputs.ready == '1' && runner.os == 'Linux'
         run: for i in 1 2 3 4 5; do sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y libasound2-dev libudev-dev libxkbcommon-dev libx11-dev pkg-config mesa-vulkan-drivers && ok=1 && break; sleep 20; done; [ -n "${ok:-}" ]
@@ -163,14 +172,12 @@ jobs:
         shell: bash
         run: |
           set -e
-          for d in mlkit dataframe; do
-            (cd "$d" && cargo build --release --locked)
-          done
-          mkdir -p mlkit/lib/${{ matrix.platform }} dataframe/lib/${{ matrix.platform }}
+          (cd mlkit && cargo build --release --locked)
+          mkdir -p mlkit/lib/${{ matrix.platform }}
           cp mlkit/target/release/${{ matrix.lib }} mlkit/lib/${{ matrix.platform }}/
-          cp dataframe/target/release/${{ matrix.dflib }} dataframe/lib/${{ matrix.platform }}/
           qbit=qbnex/qbit; [ "$RUNNER_OS" = "Windows" ] && qbit=qbnex/qbit.exe
-          "$qbit" install ./mlkit ./dataframe --quiet
+          # each after those it needs itself; dataframe and siamtext are BASIC only
+          for p in siamtext dataframe mlkit; do "$qbit" install "./$p" --quiet; done
           "$qbit" list
 
       - name: Run the programs

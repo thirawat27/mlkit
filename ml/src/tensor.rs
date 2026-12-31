@@ -1560,6 +1560,12 @@ fn broadcast_plan(a: &[usize], b: &[usize], shape: &[usize]) -> (Vec<usize>, Vec
     (dims, ca, cb)
 }
 
+/// A number as BASIC's STR$ and PRINT write it: ".5", "1E-04", or with a D exponent
+/// ("3.3D-18"), as a DOUBLE has it.
+pub(crate) fn basic_num<T: std::str::FromStr>(s: &str) -> Option<T> {
+    s.trim().replace(['D', 'd'], "e").parse().ok()
+}
+
 fn parse_num(s: &str) -> Result<f32> {
     match s.to_ascii_lowercase().as_str() {
         "nan" => return Ok(f32::NAN),
@@ -1567,7 +1573,7 @@ fn parse_num(s: &str) -> Result<f32> {
         "-inf" => return Ok(f32::NEG_INFINITY),
         _ => {}
     }
-    s.parse::<f32>().map_err(|_| MlError(format!("\"{s}\" is not a number")))
+    basic_num(s).ok_or_else(|| MlError(format!("\"{s}\" is not a number")))
 }
 
 /// Short text of a value: whole numbers without decimals, others with up to 4.

@@ -64,3 +64,7 @@ bad = Tensor_Reshape(a, "4, 4")
 PRINT bad; LastError$
 bad = Tensor_From("[[1, 2], [3]]")
 PRINT bad; LastError$
+
+' a DOUBLE far from 1 as STR$ writes it, with a D exponent
+tiny# = 1# / 3D+17
+PRINT LTRIM$(STR$(tiny#)); Tensor_Item#(Tensor_From("[" + STR$(tiny#) + "]")) = CSNG(tiny#)

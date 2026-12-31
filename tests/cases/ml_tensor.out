@@ -43,3 +43,4 @@ freed-1
  0 matmul of (2, 3) and (2, 3): inner sizes 3 and 2 differ
  0 cannot reshape shape (2, 3) (6 values) to (4, 4)
  0 ragged tensor literal: rows of 2 and 1 values
+3.333333333333333D-18-1 

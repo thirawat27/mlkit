@@ -7,11 +7,11 @@
 
 use super::{State, run, text};
 use crate::detect::{self, BoxFormat, LetterboxInfo, YoloLayout};
-use crate::tensor::Tensor;
+use crate::tensor::{Tensor, basic_num};
 use crate::{MlError, Result, bail};
 
 fn rgb(s: &str) -> Result<[f32; 3]> {
-    let v: Vec<f32> = s.split([',', ' ', ';']).map(str::trim).filter(|p| !p.is_empty()).map(|p| p.parse::<f32>().map_err(|_| MlError(format!("\"{p}\" is not a number")))).collect::<Result<_>>()?;
+    let v: Vec<f32> = s.split([',', ' ', ';']).map(str::trim).filter(|p| !p.is_empty()).map(|p| basic_num(p).ok_or_else(|| MlError(format!("\"{p}\" is not a number")))).collect::<Result<_>>()?;
     if v.len() < 3 {
         bail!("a color is \"r, g, b\" in 0..1, got \"{s}\"");
     }

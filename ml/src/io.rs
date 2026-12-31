@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use crate::tensor::{Tensor, checked_numel};
+use crate::tensor::{Tensor, basic_num, checked_numel};
 use crate::{MlError, Result, bail};
 
 fn read(path: &Path) -> Result<Vec<u8>> {
@@ -402,9 +402,9 @@ pub fn parse_csv(text: &str, header: bool, delimiter: u8) -> Result<(Tensor, Vec
                 data.push(f32::NAN);
                 continue;
             }
-            match s.parse::<f32>() {
-                Ok(v) => data.push(v),
-                Err(_) => bail!("row {}, column {}: \"{s}\" is not a number", r + 1 + usize::from(header), c + 1),
+            match basic_num(s) {
+                Some(v) => data.push(v),
+                None => bail!("row {}, column {}: \"{s}\" is not a number", r + 1 + usize::from(header), c + 1),
             }
         }
         rows += 1;
@@ -518,6 +518,8 @@ mod tests {
         assert!(t.data()[3].is_nan());
         assert!(parse_csv("1,2\n3\n", false, b',').is_err());
         assert!(parse_csv("a,b\n1,x\n", true, b',').unwrap_err().0.contains("row 2, column 2"));
+        // a DOUBLE as PRINT # writes it
+        assert_eq!(parse_csv("1, 2.5D-18 \n", false, b',').unwrap().0.data(), &[1.0, 2.5e-18]);
     }
 
     fn raw_to_f32(t: &RawTensor) -> Vec<f32> {

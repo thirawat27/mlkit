@@ -196,7 +196,7 @@ impl LocalBot {
     /// or one of the training.
     pub fn set(&mut self, name: &str, value: &str) -> Result<(), String> {
         let key = name.trim().to_ascii_lowercase();
-        let num = || -> Result<f64, String> { value.trim().parse::<f64>().ok().filter(|v| v.is_finite()).ok_or_else(|| format!("{name} must be a number, not \"{value}\"")) };
+        let num = || -> Result<f64, String> { crate::tensor::basic_num::<f64>(value).filter(|v| v.is_finite()).ok_or_else(|| format!("{name} must be a number, not \"{value}\"")) };
         match key.as_str() {
             "temperature" => self.sampling.temperature = num()?.max(0.0) as f32,
             "max_tokens" | "maxtokens" => self.max_tokens = num()?.max(1.0) as usize,

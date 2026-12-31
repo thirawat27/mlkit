@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use crate::autograd::{Graph, Unary};
 use crate::backend::{self, Device};
 use crate::nn::{self, Layer, Loss, Model, Optimizer};
-use crate::tensor::{Tensor, checked_numel, fmt_shape, parse_dims, parse_shape};
+use crate::tensor::{Tensor, basic_num, checked_numel, fmt_shape, parse_dims, parse_shape};
 use crate::{MlError, Result, bail, classic, io, rng, vision};
 
 // The exports of the newer modules live in files of their own (ffi/<name>.rs);
@@ -513,7 +513,7 @@ fn parse_values_text(s: &str) -> Result<Tensor> {
     let data: Vec<f32> = rest
         .split(|c: char| c == ',' || c.is_whitespace())
         .filter(|v| !v.is_empty())
-        .map(|v| v.parse::<f64>().map(|x| x as f32).map_err(|_| MlError(format!("'{v}' is not a number"))))
+        .map(|v| basic_num::<f64>(v).map(|x| x as f32).ok_or_else(|| MlError(format!("'{v}' is not a number"))))
         .collect::<Result<_>>()?;
     match checked_numel(&shape) {
         Some(n) if n == data.len() => Tensor::new(&shape, data),
@@ -932,11 +932,6 @@ pub unsafe extern "C" fn qb_ml_loss(pred: i32, target: i32, p: *const u8, l: i64
 #[unsafe(no_mangle)]
 pub extern "C" fn qb_ml_model_new() -> i32 {
     run(0, |st| Ok(put(&mut st.models, Model::new())))
-}
-
-/// A number as BASIC's STR$ writes it: ".5", "1E-04", or with a D exponent ("1D-04").
-fn basic_num(s: &str) -> Option<f64> {
-    s.trim().replace(['D', 'd'], "e").parse().ok()
 }
 
 fn parse_layer(g: &mut Graph, spec: &str) -> Result<Layer> {
@@ -1507,7 +1502,7 @@ pub extern "C" fn qb_ml_count() -> i64 {
 }
 
 fn floats(s: &str) -> Result<Vec<f32>> {
-    s.split([',', ' ', ';']).map(str::trim).filter(|p| !p.is_empty()).map(|p| p.parse::<f32>().map_err(|_| MlError(format!("\"{p}\" is not a number")))).collect()
+    s.split([',', ' ', ';']).map(str::trim).filter(|p| !p.is_empty()).map(|p| basic_num(p).ok_or_else(|| MlError(format!("\"{p}\" is not a number")))).collect()
 }
 
 fn color(s: &str) -> Result<([f32; 3], usize)> {

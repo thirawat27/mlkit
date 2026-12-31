@@ -1,6 +1,6 @@
 [package]
 name = "mlkit"
-version = "0.1.1"
+version = "0.2.0"
 description = "Tensors, neural networks, classic machine learning, ONNX, image processing and language models (local and online), with GPU compute"
 license = "MIT"
 qbnex = ">=2.3.0"
@@ -11,6 +11,8 @@ repository = "https://github.com/thirawat27/mlkit"
 [modules]
 tensor = "bas/tensor.bas"
 nn = "bas/nn.bas"
+tensor_class = "bas/tensor_class.bas"
+nn_class = "bas/nn_class.bas"
 ml = "bas/ml.bas"
 onnx = "bas/onnx.bas"
 vision = "bas/vision.bas"

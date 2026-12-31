@@ -17,6 +17,8 @@ same one. More packages: [qbit registry](https://github.com/thirawat27/qbit-regi
 | --- | --- |
 | `tensor` | N-dimensional arrays like NumPy, autograd like PyTorch, GPU training |
 | `nn` | Layers (also RNN, LSTM, GRU), losses, optimizers, training, safetensors |
+| `tensor_class` | The class `Tensor`: chained calls without handles |
+| `nn_class` | The classes `Model` and `Optimizer` |
 | `ml` | Classic machine learning like scikit-learn |
 | `onnx` | Models exported as ONNX |
 | `vision` | Images and computer vision; YOLO object detection |
@@ -36,6 +38,24 @@ DIM bot AS AI
 bot.Use "qwen-0.5b"
 bot.Say "Hello!"
 ```
+
+The classes write training as in PyTorch. They need a QBNex newer than 3.1.0; the other modules do not:
+
+```basic
+'$IMPORT:'nn_class'
+DIM net AS NEW Model, opt AS Optimizer, x AS Tensor, y AS Tensor
+x = Tensor.From("[[0, 0], [0, 1], [1, 0], [1, 1]]")
+y = Tensor.From("[0, 1, 1, 0]")
+net.Linear(2, 16).Tanh.Linear(16, 2)
+opt = net.Optimizer("adam", 0.05)
+PRINT "loss"; net.Fit(opt, x, y, "cross_entropy", 300)
+net.Classify(x).Print
+```
+
+Tensors do not go with their objects: in a loop, `mark = Tensor.Mark` before the work and
+`Tensor.Release mark` after it free what was made in between, except the weights of models and tensors with
+`Keep`. `t.Raw` is the handle inside and `Tensor.Of(handle)` makes an object of one; the head of
+[tensor_class.bas](bas/tensor_class.bas) and [nn_class.bas](bas/nn_class.bas) says more.
 
 A program that imports these modules needs the library next to it
 (`qb_mlkit.dll`, `libqb_mlkit.so` or `libqb_mlkit.dylib`); `qb` copies it there
